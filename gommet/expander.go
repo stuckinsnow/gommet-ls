@@ -159,8 +159,11 @@ func detectSyntax(uri string) string {
 	if strings.HasSuffix(lower, ".css") || strings.HasSuffix(lower, ".scss") || strings.HasSuffix(lower, ".sass") || strings.HasSuffix(lower, ".less") {
 		return "css"
 	}
-	if strings.HasSuffix(lower, ".jsx") || strings.HasSuffix(lower, ".tsx") || strings.HasSuffix(lower, ".js") || strings.HasSuffix(lower, ".ts") {
+	if strings.HasSuffix(lower, ".jsx") || strings.HasSuffix(lower, ".tsx") {
 		return "jsx"
 	}
-	return "html"
+	if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".gohtml") {
+		return "html"
+	}
+	return ""
 }

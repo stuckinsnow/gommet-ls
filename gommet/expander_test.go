@@ -44,10 +44,10 @@ func TestExpandCSS(t *testing.T) {
 		abbr     string
 		expected string
 	}{
-		{"df", "display: flex;"},
-		{"tac", "text-align: center;"},
-		{"m10", "margin: 10;"},
-		{"posa", "position: absolute;"},
+		{"flex", "display: flex;"},
+		{"text-center", "text-align: center;"},
+		{"m-4", "margin: 1rem;"},
+		{"absolute", "position: absolute;"},
 	}
 	
 	for _, tt := range tests {

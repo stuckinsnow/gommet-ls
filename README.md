@@ -5,7 +5,7 @@ A fast Emmet language server written in Go for Neovim and other LSP clients.
 ## Features
 
 - HTML abbreviation expansion (e.g., `div.container>ul>li*3`)
-- CSS property shortcuts (e.g., `m10`, `df`, `tac`)
+- Tailwind-style CSS utilities (e.g., `m-4`, `flex`, `text-center`)
 - Built-in snippets for common patterns
 - Fast native Go implementation
 
@@ -44,7 +44,10 @@ The language server provides completions automatically when typing Emmet abbrevi
 
 ### CSS Examples
 
-- `m10` → `margin: 10;`
-- `df` → `display: flex;`
-- `tac` → `text-align: center;`
-- `posa` → `position: absolute;`
+- `flex` → `display: flex;`
+- `mr-2` → `margin-right: 0.5rem;`
+- `gap-4` → `gap: 1rem;`
+- `text-center` → `text-align: center;`
+- `bg-gray-100` → `background-color: #f3f4f6;`
+- `p-4` → `padding: 1rem;`
+- `rounded-lg` → `border-radius: 0.5rem;`
