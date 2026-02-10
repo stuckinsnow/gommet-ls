@@ -13,6 +13,10 @@ func (e *Expander) expand(abbr, syntax string) string {
 	return e.expandHTML(abbr, syntax == "jsx")
 }
 
+func ExpandForTest(e *Expander, abbr, syntax string) string {
+	return e.expand(abbr, syntax)
+}
+
 func (e *Expander) expandHTML(abbr string, isJSX bool) string {
 	// Check for snippet match first
 	if snippet, ok := e.snippets["html"][abbr]; ok {
