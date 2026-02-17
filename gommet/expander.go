@@ -103,6 +103,14 @@ func (e *Expander) UpdateDocument(uri, text string) {
 	e.documents.Store(uri, text)
 }
 
+func (e *Expander) GetDocument(uri string) (string, bool) {
+	doc, ok := e.documents.Load(uri)
+	if !ok {
+		return "", false
+	}
+	return doc.(string), true
+}
+
 func extractAbbreviation(text string) string {
 	if text == "" {
 		return ""

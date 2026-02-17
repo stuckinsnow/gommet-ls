@@ -54,6 +54,8 @@ func (s *Server) handleMessage(msg *Message) *Message {
 		return nil
 	case "textDocument/completion":
 		return s.handleCompletion(msg)
+	case "textDocument/codeAction":
+		return s.handleCodeAction(msg)
 	case "shutdown":
 		return &Message{ID: msg.ID, Result: nil}
 	case "exit":
@@ -73,6 +75,9 @@ func (s *Server) handleInitialize(msg *Message) *Message {
 				"triggerCharacters": []string{".", "#", ">", "+", "*", "[", "(", ":", "$", "@", "!"},
 			},
 			"textDocumentSync": 1,
+			"codeActionProvider": map[string]interface{}{
+				"codeActionKinds": []string{"refactor.rewrite"},
+			},
 		},
 	}
 	

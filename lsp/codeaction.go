@@ -1,0 +1,201 @@
+package lsp
+
+import (
+	"encoding/json"
+	"strings"
+
+	"gommet-ls/gommet"
+)
+
+type CodeActionParams struct {
+	TextDocument struct {
+		URI string `json:"uri"`
+	} `json:"textDocument"`
+	Range   CodeActionRange  `json:"range"`
+	Context CodeActionContext `json:"context"`
+}
+
+type CodeActionRange struct {
+	Start Position `json:"start"`
+	End   Position `json:"end"`
+}
+
+type CodeActionContext struct {
+	Diagnostics []interface{} `json:"diagnostics"`
+	Only        []string      `json:"only,omitempty"`
+}
+
+type CodeAction struct {
+	Title string         `json:"title"`
+	Kind  string         `json:"kind,omitempty"`
+	Edit  *WorkspaceEdit `json:"edit,omitempty"`
+}
+
+type WorkspaceEdit struct {
+	Changes map[string][]TextEdit `json:"changes"`
+}
+
+type TextEdit struct {
+	Range   CodeActionRange `json:"range"`
+	NewText string          `json:"newText"`
+}
+
+func (s *Server) handleCodeAction(msg *Message) *Message {
+	var params CodeActionParams
+	if err := json.Unmarshal(msg.Params, &params); err != nil {
+		return &Message{ID: msg.ID, Result: []CodeAction{}}
+	}
+
+	uri := params.TextDocument.URI
+	if !isCSS(uri) {
+		return &Message{ID: msg.ID, Result: []CodeAction{}}
+	}
+
+	doc, ok := s.expander.GetDocument(uri)
+	if !ok {
+		return &Message{ID: msg.ID, Result: []CodeAction{}}
+	}
+
+	lines := splitLines(doc)
+	selected := extractRange(lines, params.Range)
+	if selected == "" {
+		return &Message{ID: msg.ID, Result: []CodeAction{}}
+	}
+
+	var actions []CodeAction
+
+	// Nest CSS under common parent
+	if nested := gommet.NestCSS(selected); nested != "" {
+		actions = append(actions, CodeAction{
+			Title: "Nest CSS under common parent",
+			Kind:  "refactor.rewrite",
+			Edit:  makeEdit(uri, params.Range, nested),
+		})
+	}
+
+	// Sort properties alphabetically within rules
+	if sorted := gommet.SortCSSProperties(selected); sorted != selected {
+		actions = append(actions, CodeAction{
+			Title: "Sort CSS properties alphabetically",
+			Kind:  "refactor.rewrite",
+			Edit:  makeEdit(uri, params.Range, sorted),
+		})
+	}
+
+	// Sort rules by selector
+	if sorted := gommet.SortCSSRulesBySelector(selected); sorted != "" && sorted != selected {
+		actions = append(actions, CodeAction{
+			Title: "Sort CSS rules by selector",
+			Kind:  "refactor.rewrite",
+			Edit:  makeEdit(uri, params.Range, sorted),
+		})
+	}
+
+	// Inline media query into base rules
+	if inlined := gommet.InlineMediaQuery(selected, doc); inlined != "" {
+		actions = append(actions, CodeAction{
+			Title: "Inline media query into base rules",
+			Kind:  "refactor.rewrite",
+			Edit:  makeFullDocEdit(uri, lines, inlined),
+		})
+	}
+
+	// Nest pseudo-selectors (:hover, :active, ::before, etc.)
+	if nested := gommet.NestPseudoSelectors(selected); nested != "" {
+		actions = append(actions, CodeAction{
+			Title: "Nest pseudo-selectors",
+			Kind:  "refactor.rewrite",
+			Edit:  makeEdit(uri, params.Range, nested),
+		})
+	}
+
+	// Nest by hyphenated suffix (&-title, &-subtitle, etc.)
+	if nested := gommet.NestBySuffix(selected); nested != "" {
+		actions = append(actions, CodeAction{
+			Title: "Nest by suffix (&-)",
+			Kind:  "refactor.rewrite",
+			Edit:  makeEdit(uri, params.Range, nested),
+		})
+	}
+
+	return &Message{ID: msg.ID, Result: actions}
+}
+
+func makeEdit(uri string, r CodeActionRange, text string) *WorkspaceEdit {
+	return &WorkspaceEdit{Changes: map[string][]TextEdit{
+		uri: {{Range: r, NewText: text}},
+	}}
+}
+
+func makeFullDocEdit(uri string, lines []string, text string) *WorkspaceEdit {
+	lastLine := len(lines) - 1
+	if lastLine < 0 {
+		lastLine = 0
+	}
+	lastChar := 0
+	if lastLine < len(lines) {
+		lastChar = len(lines[lastLine])
+	}
+	return &WorkspaceEdit{Changes: map[string][]TextEdit{
+		uri: {{
+			Range: CodeActionRange{
+				Start: Position{Line: 0, Character: 0},
+				End:   Position{Line: lastLine, Character: lastChar},
+			},
+			NewText: text,
+		}},
+	}}
+}
+
+func isCSS(uri string) bool {
+	lower := strings.ToLower(uri)
+	return strings.HasSuffix(lower, ".css") ||
+		strings.HasSuffix(lower, ".scss") ||
+		strings.HasSuffix(lower, ".sass") ||
+		strings.HasSuffix(lower, ".less")
+}
+
+func splitLines(text string) []string {
+	return strings.Split(text, "\n")
+}
+
+func extractRange(lines []string, r CodeActionRange) string {
+	if r.Start.Line == r.End.Line && r.Start.Character == r.End.Character {
+		return ""
+	}
+	if r.Start.Line >= len(lines) || r.End.Line >= len(lines) {
+		return ""
+	}
+
+	if r.Start.Line == r.End.Line {
+		line := lines[r.Start.Line]
+		end := r.End.Character
+		if end > len(line) {
+			end = len(line)
+		}
+		return line[r.Start.Character:end]
+	}
+
+	var b []byte
+	first := lines[r.Start.Line]
+	start := r.Start.Character
+	if start > len(first) {
+		start = len(first)
+	}
+	b = append(b, first[start:]...)
+	b = append(b, '\n')
+
+	for i := r.Start.Line + 1; i < r.End.Line; i++ {
+		b = append(b, lines[i]...)
+		b = append(b, '\n')
+	}
+
+	last := lines[r.End.Line]
+	end := r.End.Character
+	if end > len(last) {
+		end = len(last)
+	}
+	b = append(b, last[:end]...)
+
+	return string(b)
+}
