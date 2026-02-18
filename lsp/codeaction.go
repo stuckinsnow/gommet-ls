@@ -11,7 +11,7 @@ type CodeActionParams struct {
 	TextDocument struct {
 		URI string `json:"uri"`
 	} `json:"textDocument"`
-	Range   CodeActionRange  `json:"range"`
+	Range   CodeActionRange   `json:"range"`
 	Context CodeActionContext `json:"context"`
 }
 
@@ -47,7 +47,7 @@ func (s *Server) handleCodeAction(msg *Message) *Message {
 	}
 
 	uri := params.TextDocument.URI
-	if !isCSS(uri) {
+	if !isCSS(uri) && !isHTML(uri) {
 		return &Message{ID: msg.ID, Result: []CodeAction{}}
 	}
 
@@ -63,6 +63,18 @@ func (s *Server) handleCodeAction(msg *Message) *Message {
 	}
 
 	var actions []CodeAction
+
+	// HTML/JS: Convert class names to BEM
+	if isHTML(uri) {
+		if bem := gommet.BEMifyHTML(selected); bem != "" {
+			actions = append(actions, CodeAction{
+				Title: "Convert class names to BEM",
+				Kind:  "refactor.rewrite",
+				Edit:  makeEdit(uri, params.Range, bem),
+			})
+		}
+		return &Message{ID: msg.ID, Result: actions}
+	}
 
 	// Nest CSS under common parent
 	if nested := gommet.NestCSS(selected); nested != "" {
@@ -156,6 +168,18 @@ func makeFullDocEdit(uri string, lines []string, text string) *WorkspaceEdit {
 			NewText: text,
 		}},
 	}}
+}
+
+func isHTML(uri string) bool {
+	lower := strings.ToLower(uri)
+	return strings.HasSuffix(lower, ".html") ||
+		strings.HasSuffix(lower, ".htm") ||
+		strings.HasSuffix(lower, ".jsx") ||
+		strings.HasSuffix(lower, ".tsx") ||
+		strings.HasSuffix(lower, ".js") ||
+		strings.HasSuffix(lower, ".ts") ||
+		strings.HasSuffix(lower, ".vue") ||
+		strings.HasSuffix(lower, ".svelte")
 }
 
 func isCSS(uri string) bool {

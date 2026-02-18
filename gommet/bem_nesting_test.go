@@ -89,6 +89,54 @@ func TestNestBEM(t *testing.T) {
 			want: "",
 		},
 		{
+			name: "two levels deep keeps hyphen instead of double __",
+			input: `.card-header-title {
+  font-size: 20px;
+}
+
+.card-header-icon {
+  color: blue;
+}
+
+.card-body {
+  padding: 16px;
+}`,
+			want: `.card {
+  &__header-title {
+    font-size: 20px;
+  }
+
+  &__header-icon {
+    color: blue;
+  }
+
+  &__body {
+    padding: 16px;
+  }
+}`,
+		},
+		{
+			name: "nested &- inside multi-segment block stays single __",
+			input: `.card-header {
+  &-title {
+    font-size: 20px;
+  }
+
+  &-icon {
+    color: blue;
+  }
+}`,
+			want: `.card-header {
+  &__title {
+    font-size: 20px;
+  }
+
+  &__icon {
+    color: blue;
+  }
+}`,
+		},
+		{
 			name: "preserves &-- modifiers",
 			input: `.tab {
   &-label {

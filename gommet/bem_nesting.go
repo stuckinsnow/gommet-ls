@@ -41,7 +41,7 @@ func NestBEM(text string) string {
 		return ""
 	}
 
-	prefix := commonHyphenPrefix(rules)
+	prefix := firstHyphenPrefix(rules)
 	if prefix == "" {
 		return ""
 	}
@@ -101,6 +101,39 @@ func NestBEM(text string) string {
 	}
 
 	return strings.TrimRight(b.String(), "\n") + "\n}"
+}
+
+// firstHyphenPrefix finds the first hyphen-segment prefix shared by all selectors.
+// Unlike commonHyphenPrefix it only splits at the first hyphen so that BEM
+// nesting never produces double __ (e.g. block__element__sub).
+func firstHyphenPrefix(rules []CSSRule) string {
+	if len(rules) == 0 {
+		return ""
+	}
+
+	counts := map[string]int{}
+	for _, r := range rules {
+		sel := strings.TrimSpace(r.Selector)
+		idx := strings.Index(sel, "-")
+		if idx <= 0 {
+			continue
+		}
+		counts[sel[:idx]]++
+	}
+
+	var best string
+	bestCount := 0
+	for p, n := range counts {
+		if n > bestCount {
+			best = p
+			bestCount = n
+		}
+	}
+
+	if bestCount < 2 {
+		return ""
+	}
+	return best
 }
 
 // rewriteSuffixToBEM takes a single parsed rule that has &- children in its
