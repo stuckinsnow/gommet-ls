@@ -118,6 +118,17 @@ func (s *Server) handleCodeAction(msg *Message) *Message {
 		})
 	}
 
+	// Convert to BEM nesting (&__element, &--modifier) — SCSS only
+	if isSCSS(uri) {
+		if bem := gommet.NestBEM(selected); bem != "" {
+			actions = append(actions, CodeAction{
+				Title: "Convert to BEM nesting (&__)",
+				Kind:  "refactor.rewrite",
+				Edit:  makeEdit(uri, params.Range, bem),
+			})
+		}
+	}
+
 	return &Message{ID: msg.ID, Result: actions}
 }
 
@@ -151,6 +162,13 @@ func isCSS(uri string) bool {
 	lower := strings.ToLower(uri)
 	return strings.HasSuffix(lower, ".css") ||
 		strings.HasSuffix(lower, ".scss") ||
+		strings.HasSuffix(lower, ".sass") ||
+		strings.HasSuffix(lower, ".less")
+}
+
+func isSCSS(uri string) bool {
+	lower := strings.ToLower(uri)
+	return strings.HasSuffix(lower, ".scss") ||
 		strings.HasSuffix(lower, ".sass") ||
 		strings.HasSuffix(lower, ".less")
 }
