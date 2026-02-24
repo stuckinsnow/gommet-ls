@@ -268,15 +268,23 @@ func parseSingleHTML(abbr string) *htmlNode {
 		}
 	}
 	
-	// Handle child operator (find first unescaped >)
+	// Handle child operator (find first unescaped > outside brackets/braces)
+	depth := 0
 	for i := 0; i < len(abbr); i++ {
-		if abbr[i] == '>' {
-			parent := parseSingleHTML(abbr[:i])
-			child := parseSingleHTML(abbr[i+1:])
-			if parent != nil && child != nil {
-				parent.children = append(parent.children, child)
+		switch abbr[i] {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			depth--
+		case '>':
+			if depth == 0 && i > 0 && i < len(abbr)-1 {
+				parent := parseSingleHTML(abbr[:i])
+				children := parseHTML(abbr[i+1:])
+				if parent != nil && len(children) > 0 {
+					parent.children = append(parent.children, children...)
+				}
+				return parent
 			}
-			return parent
 		}
 	}
 	
