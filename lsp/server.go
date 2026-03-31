@@ -57,12 +57,12 @@ func (s *Server) handleMessage(msg *Message) *Message {
 	case "textDocument/codeAction":
 		return s.handleCodeAction(msg)
 	case "shutdown":
-		return &Message{ID: msg.ID, Result: nil}
+		return &Message{ID: msg.ID, Result: NullResult}
 	case "exit":
 		return nil
 	default:
 		if msg.ID != nil {
-			return &Message{ID: msg.ID, Result: nil}
+			return &Message{ID: msg.ID, Result: NullResult}
 		}
 		return nil
 	}

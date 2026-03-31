@@ -35,6 +35,9 @@ type Error struct {
 	Message string `json:"message"`
 }
 
+// NullResult emits "result": null in JSON responses.
+var NullResult = json.RawMessage("null")
+
 func (c *Conn) ReadMessage() (*Message, error) {
 	headers := make(map[string]string)
 	
