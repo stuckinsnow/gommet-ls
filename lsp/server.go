@@ -98,7 +98,7 @@ func (s *Server) handleCompletion(msg *Message) *Message {
 	
 	items := s.expander.Complete(params.TextDocument.URI, pos, params.Context)
 	
-	return &Message{ID: msg.ID, Result: CompletionList{IsIncomplete: false, Items: items}}
+	return &Message{ID: msg.ID, Result: CompletionList{IsIncomplete: true, Items: items}}
 }
 
 type CompletionList struct {

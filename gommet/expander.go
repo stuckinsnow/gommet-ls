@@ -21,16 +21,21 @@ type Position struct {
 	Character int `json:"character"`
 }
 
+type MarkupContent struct {
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
+}
+
 type CompletionItem struct {
-	Label            string   `json:"label"`
-	Kind             int      `json:"kind"`
-	Detail           string   `json:"detail,omitempty"`
-	Documentation    string   `json:"documentation,omitempty"`
-	InsertText       string   `json:"insertText,omitempty"`
-	InsertTextFormat int      `json:"insertTextFormat"`
-	SortText         string   `json:"sortText,omitempty"`
-	FilterText       string   `json:"filterText,omitempty"`
-	TextEdit         *TextEdit `json:"textEdit,omitempty"`
+	Label            string         `json:"label"`
+	Kind             int            `json:"kind"`
+	Detail           string         `json:"detail,omitempty"`
+	Documentation    *MarkupContent `json:"documentation,omitempty"`
+	InsertText       string         `json:"insertText,omitempty"`
+	InsertTextFormat int            `json:"insertTextFormat"`
+	SortText         string         `json:"sortText,omitempty"`
+	FilterText       string         `json:"filterText,omitempty"`
+	TextEdit         *TextEdit      `json:"textEdit,omitempty"`
 }
 
 type TextEdit struct {
@@ -84,7 +89,10 @@ func (e *Expander) Complete(uri string, pos Position, ctx interface{}) []Complet
 			Label:            abbr,
 			Kind:             15, // Snippet
 			Detail:           "Emmet Abbreviation",
-			Documentation:    documentation,
+			Documentation: &MarkupContent{
+				Kind:  "markdown",
+				Value: documentation,
+			},
 			InsertTextFormat: 2, // Snippet format
 			SortText:         "0" + abbr,
 			FilterText:       abbr,
