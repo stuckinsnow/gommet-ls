@@ -58,22 +58,66 @@ func (s *Server) handleCodeAction(msg *Message) *Message {
 
 	lines := splitLines(doc)
 	selected := extractRange(lines, params.Range)
-	if selected == "" {
-		return &Message{ID: msg.ID, Result: []CodeAction{}}
-	}
 
 	var actions []CodeAction
 
-	// HTML/JS: Convert class names to BEM
+	// HTML/JS: Emmet & BEM code actions
 	if isHTML(uri) {
-		if bem := gommet.BEMifyHTML(selected); bem != "" {
-			actions = append(actions, CodeAction{
-				Title: "Convert class names to BEM",
-				Kind:  "refactor.rewrite",
-				Edit:  makeEdit(uri, params.Range, bem),
-			})
+		if selected != "" {
+			if bem := gommet.BEMifyHTML(selected); bem != "" {
+				actions = append(actions, CodeAction{
+					Title: "Convert class names to BEM",
+					Kind:  "refactor.rewrite",
+					Edit:  makeEdit(uri, params.Range, bem),
+				})
+			}
+			if unwrapped, ok := gommet.RemoveTag(selected); ok {
+				actions = append(actions, CodeAction{
+					Title: "Emmet: Remove Tag",
+					Kind:  "refactor.rewrite",
+					Edit:  makeEdit(uri, params.Range, unwrapped),
+				})
+			}
+			if toggled, ok := gommet.SplitJoinTag(selected); ok {
+				actions = append(actions, CodeAction{
+					Title: "Emmet: Split/Join Tag",
+					Kind:  "refactor.rewrite",
+					Edit:  makeEdit(uri, params.Range, toggled),
+				})
+			}
+			return &Message{ID: msg.ID, Result: actions}
+		}
+
+		// Normal mode (no selection): find innermost enclosing tag under cursor
+		pos := gommet.Position{
+			Line:      params.Range.Start.Line,
+			Character: params.Range.Start.Character,
+		}
+		if tagRange, tagText, ok := gommet.FindEnclosingTagRange(doc, pos); ok {
+			lspRange := CodeActionRange{
+				Start: Position{Line: tagRange.Start.Line, Character: tagRange.Start.Character},
+				End:   Position{Line: tagRange.End.Line, Character: tagRange.End.Character},
+			}
+			if unwrapped, ok := gommet.RemoveTag(tagText); ok {
+				actions = append(actions, CodeAction{
+					Title: "Emmet: Remove Tag",
+					Kind:  "refactor.rewrite",
+					Edit:  makeEdit(uri, lspRange, unwrapped),
+				})
+			}
+			if toggled, ok := gommet.SplitJoinTag(tagText); ok {
+				actions = append(actions, CodeAction{
+					Title: "Emmet: Split/Join Tag",
+					Kind:  "refactor.rewrite",
+					Edit:  makeEdit(uri, lspRange, toggled),
+				})
+			}
 		}
 		return &Message{ID: msg.ID, Result: actions}
+	}
+
+	if selected == "" {
+		return &Message{ID: msg.ID, Result: []CodeAction{}}
 	}
 
 	// Nest CSS under common parent
@@ -174,12 +218,16 @@ func isHTML(uri string) bool {
 	lower := strings.ToLower(uri)
 	return strings.HasSuffix(lower, ".html") ||
 		strings.HasSuffix(lower, ".htm") ||
+		strings.HasSuffix(lower, ".gohtml") ||
 		strings.HasSuffix(lower, ".jsx") ||
 		strings.HasSuffix(lower, ".tsx") ||
 		strings.HasSuffix(lower, ".js") ||
 		strings.HasSuffix(lower, ".ts") ||
 		strings.HasSuffix(lower, ".vue") ||
-		strings.HasSuffix(lower, ".svelte")
+		strings.HasSuffix(lower, ".svelte") ||
+		strings.HasSuffix(lower, ".astro") ||
+		strings.HasSuffix(lower, ".php") ||
+		strings.HasSuffix(lower, ".templ")
 }
 
 func isCSS(uri string) bool {
