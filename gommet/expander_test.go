@@ -7,7 +7,7 @@ import (
 
 func TestExpandHTML(t *testing.T) {
 	e := NewExpander()
-	
+
 	tests := []struct {
 		abbr     string
 		isJSX    bool
@@ -22,9 +22,11 @@ func TestExpandHTML(t *testing.T) {
 		{"div*2", false, []string{"<div></div>", "<div>$0</div>"}},
 		{"div*2+p.hello", false, []string{"<div></div>", `<p class="hello">$0</p>`}},
 		{"div*2+p.hello>div>article*2", false, []string{"<div></div>", `<p class="hello">`, "<article></article>", "<article>$0</article>"}},
+		{"div.w-1/2.bg-black/50.hover:bg-blue-500", true, []string{`<div className="w-1/2 bg-black/50 hover:bg-blue-500">$0</div>`}},
+		{"div.w-[200px].bg-[#111].!p-4", true, []string{`<div className="w-[200px] bg-[#111] !p-4">$0</div>`}},
 		{"!", false, []string{"<!DOCTYPE html>"}},
 	}
-	
+
 	for _, tt := range tests {
 		t.Run(tt.abbr, func(t *testing.T) {
 			result := e.expandHTML(tt.abbr, tt.isJSX)
@@ -39,7 +41,7 @@ func TestExpandHTML(t *testing.T) {
 
 func TestExpandCSS(t *testing.T) {
 	e := NewExpander()
-	
+
 	tests := []struct {
 		abbr     string
 		expected string
@@ -48,8 +50,18 @@ func TestExpandCSS(t *testing.T) {
 		{"text-center", "text-align: center;"},
 		{"m-4", "margin: 1rem;"},
 		{"absolute", "position: absolute;"},
+		{"m-7", "margin: 1.75rem;"},
+		{"p-1.5", "padding: 0.375rem;"},
+		{"-mt-4", "margin-top: -1rem;"},
+		{"size-6", "width: 1.5rem; height: 1.5rem;"},
+		{"w-[320px]", "width: 320px;"},
+		{"bg-[#111]", "background-color: #111;"},
+		{"text-[14px]", "font-size: 14px;"},
+		{"text-[#fff]", "color: #fff;"},
+		{"truncate", "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"},
+		{"place-items-center", "place-items: center;"},
 	}
-	
+
 	for _, tt := range tests {
 		t.Run(tt.abbr, func(t *testing.T) {
 			result := e.expandCSS(tt.abbr)
@@ -57,5 +69,27 @@ func TestExpandCSS(t *testing.T) {
 				t.Errorf("expandCSS(%q) = %q, want %q", tt.abbr, result, tt.expected)
 			}
 		})
+	}
+}
+
+func TestCompleteTailwindAndPrefix(t *testing.T) {
+	e := NewExpander()
+
+	// HTML/JSX with slash + arbitrary brackets
+	uriTSX := "file:///App.tsx"
+	lineTSX := "    div.w-1/2.bg-black/50.w-[200px]"
+	e.UpdateDocument(uriTSX, lineTSX)
+	items := e.Complete(uriTSX, Position{Line: 0, Character: len(lineTSX)}, nil)
+	if len(items) != 1 || items[0].TextEdit.NewText != `<div className="w-1/2 bg-black/50 w-[200px]">$0</div>` {
+		t.Fatalf("unexpected TSX completion: %+v", items)
+	}
+
+	// CSS prefix completion
+	uriCSS := "file:///style.css"
+	lineCSS := "  justify-"
+	e.UpdateDocument(uriCSS, lineCSS)
+	cssItems := e.Complete(uriCSS, Position{Line: 0, Character: len(lineCSS)}, nil)
+	if len(cssItems) < 5 {
+		t.Fatalf("expected prefix completions for justify-, got %d", len(cssItems))
 	}
 }

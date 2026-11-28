@@ -1,6 +1,7 @@
 package gommet
 
 import (
+	"sort"
 	"strings"
 	"sync"
 )
@@ -53,58 +54,77 @@ func (e *Expander) Complete(uri string, pos Position, ctx interface{}) []Complet
 	if !ok {
 		return []CompletionItem{}
 	}
-	
+
 	text := doc.(string)
 	lines := strings.Split(text, "\n")
 	if pos.Line >= len(lines) {
 		return []CompletionItem{}
 	}
-	
+
 	line := lines[pos.Line]
 	if pos.Character > len(line) {
 		pos.Character = len(line)
 	}
-	
+
 	abbr := extractAbbreviation(line[:pos.Character])
-	
+
 	if abbr == "" {
 		return []CompletionItem{}
 	}
-	
+
 	syntax := detectSyntax(uri)
-	expanded := e.expand(abbr, syntax)
-	
-	if expanded == "" {
-		return []CompletionItem{}
-	}
-	
-	// Calculate the range to replace (the abbreviation)
 	startChar := pos.Character - len(abbr)
-	
-	// Format documentation with preview
-	documentation := "**Emmet Abbreviation**\n\n```" + syntax + "\n" + expanded + "\n```"
-	
-	return []CompletionItem{
-		{
-			Label:            abbr,
-			Kind:             15, // Snippet
-			Detail:           "Emmet Abbreviation",
+	editRange := Range{
+		Start: Position{Line: pos.Line, Character: startChar},
+		End:   Position{Line: pos.Line, Character: pos.Character},
+	}
+
+	makeItem := func(label, expanded, sortPrefix string) CompletionItem {
+		documentation := "**Emmet Abbreviation**\n\n```" + syntax + "\n" + expanded + "\n```"
+		return CompletionItem{
+			Label:  label,
+			Kind:   15, // Snippet
+			Detail: "Emmet Abbreviation",
 			Documentation: &MarkupContent{
 				Kind:  "markdown",
 				Value: documentation,
 			},
 			InsertTextFormat: 2, // Snippet format
-			SortText:         "0" + abbr,
-			FilterText:       abbr,
+			SortText:         sortPrefix + label,
+			FilterText:       label,
 			TextEdit: &TextEdit{
-				Range: Range{
-					Start: Position{Line: pos.Line, Character: startChar},
-					End:   Position{Line: pos.Line, Character: pos.Character},
-				},
+				Range:   editRange,
 				NewText: expanded,
 			},
-		},
+		}
 	}
+
+	var items []CompletionItem
+	if expanded := e.expand(abbr, syntax); expanded != "" {
+		items = append(items, makeItem(abbr, expanded, "0"))
+	}
+
+	if syntax == "css" && len(abbr) >= 2 {
+		const maxPrefixItems = 15
+		var keys []string
+		for k := range e.snippets["css"] {
+			if k != abbr && strings.HasPrefix(k, abbr) {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		if len(keys) > maxPrefixItems {
+			keys = keys[:maxPrefixItems]
+		}
+		for _, k := range keys {
+			items = append(items, makeItem(k, e.snippets["css"][k], "1"))
+		}
+	}
+
+	if len(items) == 0 {
+		return []CompletionItem{}
+	}
+	return items
 }
 
 func (e *Expander) UpdateDocument(uri, text string) {
@@ -123,7 +143,7 @@ func extractAbbreviation(text string) string {
 	if text == "" {
 		return ""
 	}
-	
+
 	// Find the start of abbreviation by looking backwards
 	start := len(text) - 1
 	for start >= 0 {
@@ -134,16 +154,16 @@ func extractAbbreviation(text string) string {
 		}
 		start--
 	}
-	
+
 	if start < 0 {
 		start = 0
 	}
-	
+
 	abbr := strings.TrimSpace(text[start:])
 	if len(abbr) == 0 || !isValidAbbreviation(abbr) {
 		return ""
 	}
-	
+
 	return abbr
 }
 
@@ -155,19 +175,20 @@ func isAbbreviationChar(ch byte) bool {
 		ch == '*' || ch == '[' || ch == ']' || ch == '(' ||
 		ch == ')' || ch == '{' || ch == '}' || ch == ':' ||
 		ch == '$' || ch == '@' || ch == '!' || ch == '-' ||
-		ch == '_' || ch == '=' || ch == '"' || ch == '\''
+		ch == '_' || ch == '=' || ch == '"' || ch == '\'' ||
+		ch == '/' || ch == '%'
 }
 
 func isValidAbbreviation(abbr string) bool {
 	if len(abbr) == 0 {
 		return false
 	}
-	
+
 	first := abbr[0]
 	return (first >= 'a' && first <= 'z') ||
 		(first >= 'A' && first <= 'Z') ||
 		first == '.' || first == '#' || first == '!' ||
-		first == '(' || first == '['
+		first == '(' || first == '[' || first == '-'
 }
 
 func detectSyntax(uri string) string {
