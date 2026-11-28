@@ -144,10 +144,49 @@ func extractAbbreviation(text string) string {
 		return ""
 	}
 
-	// Find the start of abbreviation by looking backwards
+	// Scan backwards from cursor, keeping track of {...} and [...] nesting
+	// so spaces and arbitrary characters inside text blocks or attributes don't break extraction.
+	braceDepth := 0
+	bracketDepth := 0
 	start := len(text) - 1
 	for start >= 0 {
 		ch := text[start]
+		if ch == '}' {
+			braceDepth++
+			start--
+			continue
+		}
+		if ch == '{' {
+			if braceDepth > 0 {
+				braceDepth--
+				start--
+				continue
+			}
+			// Unmatched '{' outside braces stops extraction
+			start++
+			break
+		}
+		if ch == ']' {
+			bracketDepth++
+			start--
+			continue
+		}
+		if ch == '[' {
+			if bracketDepth > 0 {
+				bracketDepth--
+				start--
+				continue
+			}
+			// Could be start of an implicit-div attribute abbreviation like [data-id=1]
+			start--
+			continue
+		}
+
+		if braceDepth > 0 || bracketDepth > 0 {
+			start--
+			continue
+		}
+
 		if !isAbbreviationChar(ch) || ch == ' ' || ch == '\t' || ch == '<' {
 			start++
 			break
@@ -171,12 +210,12 @@ func isAbbreviationChar(ch byte) bool {
 	return (ch >= 'a' && ch <= 'z') ||
 		(ch >= 'A' && ch <= 'Z') ||
 		(ch >= '0' && ch <= '9') ||
-		ch == '.' || ch == '#' || ch == '>' || ch == '+' ||
+		ch == '.' || ch == '#' || ch == '>' || ch == '+' || ch == '^' ||
 		ch == '*' || ch == '[' || ch == ']' || ch == '(' ||
 		ch == ')' || ch == '{' || ch == '}' || ch == ':' ||
 		ch == '$' || ch == '@' || ch == '!' || ch == '-' ||
 		ch == '_' || ch == '=' || ch == '"' || ch == '\'' ||
-		ch == '/' || ch == '%'
+		ch == '/' || ch == '%' || ch == '|'
 }
 
 func isValidAbbreviation(abbr string) bool {
@@ -188,7 +227,7 @@ func isValidAbbreviation(abbr string) bool {
 	return (first >= 'a' && first <= 'z') ||
 		(first >= 'A' && first <= 'Z') ||
 		first == '.' || first == '#' || first == '!' ||
-		first == '(' || first == '[' || first == '-'
+		first == '(' || first == '[' || first == '{' || first == '-'
 }
 
 func detectSyntax(uri string) string {
@@ -199,7 +238,12 @@ func detectSyntax(uri string) string {
 	if strings.HasSuffix(lower, ".jsx") || strings.HasSuffix(lower, ".tsx") {
 		return "jsx"
 	}
-	if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".gohtml") {
+	if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") ||
+		strings.HasSuffix(lower, ".gohtml") || strings.HasSuffix(lower, ".vue") ||
+		strings.HasSuffix(lower, ".svelte") || strings.HasSuffix(lower, ".astro") ||
+		strings.HasSuffix(lower, ".php") || strings.HasSuffix(lower, ".erb") ||
+		strings.HasSuffix(lower, ".hbs") || strings.HasSuffix(lower, ".ejs") ||
+		strings.HasSuffix(lower, ".templ") {
 		return "html"
 	}
 	return ""

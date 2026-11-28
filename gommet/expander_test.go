@@ -93,3 +93,59 @@ func TestCompleteTailwindAndPrefix(t *testing.T) {
 		t.Fatalf("expected prefix completions for justify-, got %d", len(cssItems))
 	}
 }
+
+func TestCompleteWithSpacesInBracesAndBrackets(t *testing.T) {
+	e := NewExpander()
+
+	tests := []struct {
+		name string
+		uri  string
+		line string
+		want string
+	}{
+		{
+			name: "grouped multiplier with spaces in text",
+			uri:  "file:///index.html",
+			line: "  (dt{Term $}+dd{Def $})*2",
+			want: "<dt>Term 1</dt>\n<dd>Def 1</dd>\n<dt>Term 2</dt>\n<dd>Def 2</dd>",
+		},
+		{
+			name: "nested list with space in text",
+			uri:  "file:///index.html",
+			line: "  div#page>div.logo+ul#navigation>li*3>a{Item $}",
+			want: "<div id=\"page\">\n\t<div class=\"logo\"></div>\n\t<ul id=\"navigation\">\n\t\t<li>\n\t\t\t<a href=\"\">Item 1</a>\n\t\t</li>\n\t\t<li>\n\t\t\t<a href=\"\">Item 2</a>\n\t\t</li>\n\t\t<li>\n\t\t\t<a href=\"\">Item 3</a>\n\t\t</li>\n\t</ul>\n</div>",
+		},
+		{
+			name: "quoted attribute with space",
+			uri:  "file:///index.html",
+			line: `  p[title="Hello world" data-test=1]`,
+			want: `<p title="Hello world" data-test="1"></p>`,
+		},
+		{
+			name: "jsx expression prop with space",
+			uri:  "file:///App.tsx",
+			line: `  button[onClick={() => save()}]{Save item}`,
+			want: `<button onClick={() => save()}>Save item</button>`,
+		},
+		{
+			name: "vue file html completion",
+			uri:  "file:///App.vue",
+			line: `  ul>li*2>a{Link $}`,
+			want: "<ul>\n\t<li>\n\t\t<a href=\"\">Link 1</a>\n\t</li>\n\t<li>\n\t\t<a href=\"\">Link 2</a>\n\t</li>\n</ul>",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e.UpdateDocument(tt.uri, tt.line)
+			items := e.Complete(tt.uri, Position{Line: 0, Character: len(tt.line)}, nil)
+			if len(items) == 0 {
+				t.Fatalf("Complete(%q) returned 0 items", tt.line)
+			}
+			got := stripTabstops(items[0].TextEdit.NewText)
+			if got != tt.want {
+				t.Errorf("Complete(%q)\ngot:\n%s\nwant:\n%s", tt.line, got, tt.want)
+			}
+		})
+	}
+}

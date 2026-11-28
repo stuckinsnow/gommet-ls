@@ -72,7 +72,7 @@ func (s *Server) handleInitialize(msg *Message) *Message {
 	result := map[string]interface{}{
 		"capabilities": map[string]interface{}{
 			"completionProvider": map[string]interface{}{
-				"triggerCharacters": []string{".", "#", ">", "+", "*", "[", "(", ":", "$", "@", "!"},
+				"triggerCharacters": []string{".", "#", ">", "+", "^", "*", "[", "]", "(", ")", "{", "}", "/", "|", ":", "$", "@", "!"},
 			},
 			"textDocumentSync": 1,
 			"codeActionProvider": map[string]interface{}{

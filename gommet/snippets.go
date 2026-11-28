@@ -4,6 +4,7 @@ func defaultSnippets() map[string]map[string]string {
 	return map[string]map[string]string{
 		"html": {
 			"!":      "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n\t<title>$1</title>\n</head>\n<body>\n\t$0\n</body>\n</html>",
+			"html:5": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n\t<title>$1</title>\n</head>\n<body>\n\t$0\n</body>\n</html>",
 			"a":      "<a href=\"$1\">$0</a>",
 			"a:link": "<a href=\"http://$1\">$0</a>",
 			"a:mail": "<a href=\"mailto:$1\">$0</a>",
@@ -13,6 +14,7 @@ func defaultSnippets() map[string]map[string]string {
 			"input":  "<input type=\"$1\" name=\"$2\" value=\"$3\">",
 			"btn":    "<button>$0</button>",
 			"meta":   "<meta name=\"$1\" content=\"$2\">",
+			"c":      "<!-- $0 -->",
 		},
 		"css": {
 			// Margin
