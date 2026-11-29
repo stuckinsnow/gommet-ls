@@ -56,6 +56,11 @@ func (e *Expander) Complete(uri string, pos Position, ctx interface{}) []Complet
 	}
 
 	text := doc.(string)
+	cctx := detectCompletionContext(uri, text, pos)
+	if cctx.syntax == "" {
+		return []CompletionItem{}
+	}
+
 	lines := strings.Split(text, "\n")
 	if pos.Line >= len(lines) {
 		return []CompletionItem{}
@@ -66,13 +71,25 @@ func (e *Expander) Complete(uri string, pos Position, ctx interface{}) []Complet
 		pos.Character = len(line)
 	}
 
-	abbr := extractAbbreviation(line[:pos.Character])
+	cursor, ok := positionToOffset(text, pos)
+	if !ok {
+		return []CompletionItem{}
+	}
+	lineStart := cursor - pos.Character
+	extractStart := lineStart
+	if cctx.regionStart > extractStart {
+		extractStart = cctx.regionStart
+	}
+	if extractStart > cursor {
+		return []CompletionItem{}
+	}
 
+	abbr := extractAbbreviation(text[extractStart:cursor])
 	if abbr == "" {
 		return []CompletionItem{}
 	}
 
-	syntax := detectSyntax(uri)
+	syntax := cctx.syntax
 	startChar := pos.Character - len(abbr)
 	editRange := Range{
 		Start: Position{Line: pos.Line, Character: startChar},

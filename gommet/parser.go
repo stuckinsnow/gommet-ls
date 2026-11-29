@@ -249,16 +249,10 @@ func (e *Expander) expandSingleCSS(abbr string) string {
 	} else if tw := expandTailwindDynamic(abbr); tw != "" {
 		res = tw
 	} else {
-		prop, value := parseCSSAbbreviation(abbr)
-		if prop == "" {
+		res = expandFuzzyCSS(abbr)
+		if res == "" {
 			return ""
 		}
-		if value == "" {
-			value = "$1"
-		} else {
-			value = formatCSSValue(prop, value)
-		}
-		res = fmt.Sprintf("%s: %s;", prop, value)
 	}
 
 	if important && strings.HasSuffix(res, ";") {
@@ -1583,6 +1577,7 @@ var classicCSSShortcuts = map[string]string{
 	"fwn":  "flex-wrap: nowrap;",
 
 	// Position
+	"pa":    "position: absolute;",
 	"poa":   "position: absolute;",
 	"por":   "position: relative;",
 	"pof":   "position: fixed;",
