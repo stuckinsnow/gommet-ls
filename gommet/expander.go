@@ -96,8 +96,13 @@ func (e *Expander) Complete(uri string, pos Position, ctx interface{}) []Complet
 		End:   Position{Line: pos.Line, Character: pos.Character},
 	}
 
+	docLang := syntax
+	if docLang == "jsx" {
+		docLang = "html"
+	}
+
 	makeItem := func(label, expanded, sortPrefix string) CompletionItem {
-		documentation := "**Emmet Abbreviation**\n\n```" + syntax + "\n" + expanded + "\n```"
+		documentation := "**Emmet Abbreviation**\n\n```" + docLang + "\n" + expanded + "\n```"
 		return CompletionItem{
 			Label:  label,
 			Kind:   15, // Snippet
