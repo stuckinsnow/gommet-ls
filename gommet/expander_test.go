@@ -170,3 +170,34 @@ func TestCompleteHTMLBareWordFiltering(t *testing.T) {
 		}
 	}
 }
+
+func TestMultiplierAndDocPreviewCap(t *testing.T) {
+	e := NewExpander()
+	uri := "file:///index.html"
+
+	for _, abbr := range []string{"div*1000", "div*2000000000000000000000"} {
+		e.UpdateDocument(uri, abbr)
+		items := e.Complete(uri, Position{Line: 0, Character: len(abbr)}, nil)
+		if len(items) == 0 {
+			t.Fatalf("Complete(%q) returned 0 items", abbr)
+		}
+		lines := strings.Split(items[0].TextEdit.NewText, "\n")
+		if len(lines) != maxMultiplier {
+			t.Errorf("Complete(%q) produced %d lines, want %d", abbr, len(lines), maxMultiplier)
+		}
+	}
+
+	// Nested multipliers should be bounded by maxTotalNodes and docs truncated at maxDocPreviewLines
+	nested := "div*100>span*100"
+	e.UpdateDocument(uri, nested)
+	items := e.Complete(uri, Position{Line: 0, Character: len(nested)}, nil)
+	if len(items) == 0 {
+		t.Fatalf("Complete(%q) returned 0 items", nested)
+	}
+	if count := strings.Count(items[0].TextEdit.NewText, "<div") + strings.Count(items[0].TextEdit.NewText, "<span"); count > maxTotalNodes {
+		t.Errorf("Complete(%q) rendered %d elements, want <= %d", nested, count, maxTotalNodes)
+	}
+	if !strings.Contains(items[0].Documentation.Value, "more lines)") {
+		t.Errorf("Complete(%q) documentation was not truncated", nested)
+	}
+}

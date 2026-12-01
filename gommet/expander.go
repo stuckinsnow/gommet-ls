@@ -1,10 +1,25 @@
 package gommet
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
 )
+
+const maxDocPreviewLines = 100
+
+func truncateDocPreview(s string, maxLines int) string {
+	if maxLines <= 0 {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	if len(lines) <= maxLines {
+		return s
+	}
+	remaining := len(lines) - maxLines
+	return strings.Join(lines[:maxLines], "\n") + fmt.Sprintf("\n... (%d more lines)", remaining)
+}
 
 type Expander struct {
 	documents sync.Map
@@ -106,7 +121,8 @@ func (e *Expander) Complete(uri string, pos Position, ctx interface{}) []Complet
 	}
 
 	makeItem := func(label, expanded, sortPrefix string) CompletionItem {
-		documentation := "**Emmet Abbreviation**\n\n```" + docLang + "\n" + expanded + "\n```"
+		preview := truncateDocPreview(expanded, maxDocPreviewLines)
+		documentation := "**Emmet Abbreviation**\n\n```" + docLang + "\n" + preview + "\n```"
 		return CompletionItem{
 			Label:  label,
 			Kind:   15, // Snippet

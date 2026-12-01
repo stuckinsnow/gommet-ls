@@ -1,9 +1,16 @@
 package gommet
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+)
+
+const (
+	maxMultiplier = 500
+	maxTotalNodes = 2000
+	maxLoremWords = 1000
 )
 
 func (e *Expander) expand(abbr, syntax string) string {
@@ -31,7 +38,8 @@ func (e *Expander) expandHTML(abbr string, isJSX bool) string {
 
 	resolveImplicitTags(nodes, "")
 
-	opts := renderOpts{isJSX: isJSX}
+	rendered := 0
+	opts := renderOpts{isJSX: isJSX, rendered: &rendered}
 	escapeOutput := false
 	for _, f := range filters {
 		switch f {
@@ -688,10 +696,18 @@ func implicitTagForParent(parentTag string) string {
 type renderOpts struct {
 	isJSX        bool
 	withComments bool
+	rendered     *int
+}
+
+func (o renderOpts) atLimit() bool {
+	return o.rendered != nil && *o.rendered >= maxTotalNodes
 }
 
 func renderNodeList(b *strings.Builder, nodes []*htmlNode, indent int, isLastBranch bool, opts renderOpts, index, total int) {
 	for i, node := range nodes {
+		if opts.atLimit() {
+			break
+		}
 		if i > 0 {
 			b.WriteByte('\n')
 		}
@@ -701,6 +717,9 @@ func renderNodeList(b *strings.Builder, nodes []*htmlNode, indent int, isLastBra
 }
 
 func (n *htmlNode) renderTo(b *strings.Builder, indent int, isLast bool, opts renderOpts, parentIdx, parentTotal int) {
+	if opts.atLimit() {
+		return
+	}
 	mult := n.multiplier
 	if mult < 1 {
 		mult = 1
@@ -708,6 +727,9 @@ func (n *htmlNode) renderTo(b *strings.Builder, indent int, isLast bool, opts re
 
 	if n.isGroup {
 		for j := 0; j < mult; j++ {
+			if opts.atLimit() {
+				break
+			}
 			if j > 0 {
 				b.WriteByte('\n')
 			}
@@ -722,6 +744,9 @@ func (n *htmlNode) renderTo(b *strings.Builder, indent int, isLast bool, opts re
 
 	if mult > 1 {
 		for j := 0; j < mult; j++ {
+			if opts.atLimit() {
+				break
+			}
 			if j > 0 {
 				b.WriteByte('\n')
 			}
@@ -734,6 +759,12 @@ func (n *htmlNode) renderTo(b *strings.Builder, indent int, isLast bool, opts re
 }
 
 func (n *htmlNode) renderSingleTo(b *strings.Builder, indent, index, total int, isLast bool, opts renderOpts) {
+	if opts.rendered != nil {
+		if *opts.rendered >= maxTotalNodes {
+			return
+		}
+		*opts.rendered++
+	}
 	isJSX := opts.isJSX
 	tabs := strings.Repeat("\t", indent)
 
@@ -1262,11 +1293,20 @@ func (p *htmlParser) parseMultiplier() int {
 	if numEnd == numStart {
 		return 1
 	}
+	p.pos = numEnd
 	n, err := strconv.Atoi(p.src[numStart:numEnd])
-	if err != nil || n < 1 {
+	if err != nil {
+		if errors.Is(err, strconv.ErrRange) {
+			return maxMultiplier
+		}
 		return 1
 	}
-	p.pos = numEnd
+	if n < 1 {
+		return 1
+	}
+	if n > maxMultiplier {
+		return maxMultiplier
+	}
 	return n
 }
 
@@ -1499,8 +1539,17 @@ func parseLoremTag(tag string) int {
 		return 30
 	}
 	n, err := strconv.Atoi(rest)
-	if err != nil || n <= 0 {
+	if err != nil {
+		if errors.Is(err, strconv.ErrRange) {
+			return maxLoremWords
+		}
 		return 0
+	}
+	if n <= 0 {
+		return 0
+	}
+	if n > maxLoremWords {
+		return maxLoremWords
 	}
 	return n
 }
