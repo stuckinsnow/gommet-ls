@@ -149,3 +149,24 @@ func TestCompleteWithSpacesInBracesAndBrackets(t *testing.T) {
 		})
 	}
 }
+
+func TestCompleteHTMLBareWordFiltering(t *testing.T) {
+	e := NewExpander()
+	uri := "file:///index.html"
+
+	shouldIgnore := []string{"d", "di", "he", "hello", "foobar", "MyComponent"}
+	for _, word := range shouldIgnore {
+		e.UpdateDocument(uri, word)
+		if items := e.Complete(uri, Position{Line: 0, Character: len(word)}, nil); len(items) != 0 {
+			t.Errorf("Complete(%q) returned %d items, want 0", word, len(items))
+		}
+	}
+
+	shouldExpand := []string{"div", "p", "span", "svg", "div.box", "div#app", "div*2", "ul>li", "lorem", "lorem5", "btn", "foo.bar", "card*3", "MyComponent.box"}
+	for _, abbr := range shouldExpand {
+		e.UpdateDocument(uri, abbr)
+		if items := e.Complete(uri, Position{Line: 0, Character: len(abbr)}, nil); len(items) == 0 {
+			t.Errorf("Complete(%q) returned 0 items, want >= 1", abbr)
+		}
+	}
+}
